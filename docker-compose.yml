@@ -1,0 +1,29 @@
+# Device Discovery on Raspberry Pi 5 (linux/arm64).
+#
+#   docker compose build          # build the image
+#   docker compose up -d          # start in the background
+#   docker compose logs -f        # follow the scanner log
+#   docker compose down           # stop and remove
+#
+# Then open http://<pi-address>:8080/
+services:
+  discovery:
+    build:
+      context: .
+      platforms:
+        - linux/arm64
+    image: discovery:rpi5
+    container_name: discovery
+    # Host networking: the scanner must see the real LAN subnet, not the
+    # Docker bridge. Port 8080 is therefore published directly on the host.
+    network_mode: host
+    cap_add:
+      - NET_RAW
+    restart: unless-stopped
+    stop_signal: SIGINT
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/status HTTP/1.0\\r\\n\\r\\n' >&3 && head -c 12 <&3 | grep -q 200"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
